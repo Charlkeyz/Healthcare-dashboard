@@ -1,0 +1,90 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+	@variants responsive {
+		.no-scrollbar::-webkit-scrollbar {
+			display: none;
+		}
+		.no-scrollbar {
+			-ms-overflow-style: none;
+			scrollbar-width: none;
+		}
+	}
+}
+
+@layer base {
+	.no-scrollbar::-webkit-scrollbar {
+		display: none;
+	}
+	.no-scrollbar {
+		-ms-overflow-style: none;
+		scrollbar-width: none;
+	}
+	* {
+		margin: 0;
+		padding: 0;
+		box-sizing: border-box;
+	}
+}
+
+:root {
+	--tc-bg: #f6f7fa;
+	--tc-white: #ffffff;
+	--tc-sidebar-bg: #ffffff;
+	--tc-primary: #01f0d0;
+	--tc-primary-dark: #00c4a8;
+	--tc-text-primary: #072635;
+	--tc-text-secondary: #707070;
+	--tc-text-muted: #939393;
+	--tc-border: #ededed;
+	--tc-accent-pink: #e66fd2;
+	--tc-accent-purple: #8c6fe6;
+	--tc-accent-blue: #4fc8e8;
+	--tc-accent-red: #e74c3c;
+	--tc-systolic: #e66fd2;
+	--tc-diastolic: #8c6fe6;
+	--tc-heart-bg: #ffe6e9;
+	--tc-resp-bg: #e0f3fa;
+	--tc-temp-bg: #ffe6e9;
+	--tc-card-radius: 16px;
+	--tc-nav-active: #01f0d0;
+}
+
+body {
+	background-color: var(--tc-bg);
+	color: var(--tc-text-primary);
+	font-family: "Manrope", sans-serif;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom scrollbar for patient list */
+.patient-list-scroll::-webkit-scrollbar {
+	width: 6px;
+}
+.patient-list-scroll::-webkit-scrollbar-track {
+	background: transparent;
+}
+.patient-list-scroll::-webkit-scrollbar-thumb {
+	background: #d4d4d4;
+	border-radius: 3px;
+}
+.patient-list-scroll::-webkit-scrollbar-thumb:hover {
+	background: #b0b0b0;
+}
+
+/* Lab results scroll */
+.lab-results-scroll::-webkit-scrollbar {
+	width: 5px;
+}
+.lab-results-scroll::-webkit-scrollbar-track {
+	background: transparent;
+}
+.lab-results-scroll::-webkit-scrollbar-thumb {
+	background: #d4d4d4;
+	border-radius: 3px;
+}
