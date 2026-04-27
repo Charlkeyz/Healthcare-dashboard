@@ -3,7 +3,16 @@
 import React from "react";
 
 import { IoCaretDown, IoCaretUp } from "react-icons/io5";
-import { FaceIcon, HeartIcon, HeartSmileIcon } from "../utils/svgIcons";
+import {
+  FaceIcon,
+  HeartBeatIcon,
+  HeartIcon,
+  HeartSmileIcon,
+  LungsIcon,
+  TemperatureIcon,
+} from "../utils/svgIcons";
+import { heart, lungs, temperature } from "../../../public";
+import Picture from "../picture/Index";
 
 interface VitalSignsProps {
   latestDiagnosis: DiagnosisEntry;
@@ -17,7 +26,7 @@ const VitalSigns = ({ latestDiagnosis }: VitalSignsProps) => {
       value: `${latestDiagnosis.respiratory_rate.value} bpm`,
       level: latestDiagnosis.respiratory_rate.levels,
       bgColor: "#e0f3fa",
-      icon: <FaceIcon />,
+      icon: lungs,
     },
     {
       id: "temperature",
@@ -25,7 +34,7 @@ const VitalSigns = ({ latestDiagnosis }: VitalSignsProps) => {
       value: `${latestDiagnosis.temperature.value}°F`,
       level: latestDiagnosis.temperature.levels,
       bgColor: "#ffe6e9",
-      icon: <HeartIcon />,
+      icon: temperature,
     },
     {
       id: "heart-rate",
@@ -33,7 +42,7 @@ const VitalSigns = ({ latestDiagnosis }: VitalSignsProps) => {
       value: `${latestDiagnosis.heart_rate.value} bpm`,
       level: latestDiagnosis.heart_rate.levels,
       bgColor: "#ffe6e9",
-      icon: <HeartSmileIcon />,
+      icon: heart,
     },
   ];
 
@@ -55,7 +64,11 @@ const VitalSigns = ({ latestDiagnosis }: VitalSignsProps) => {
           id={`vital-${vital.id}`}
           className="rounded-card p-4 flex flex-col items-start"
           style={{ backgroundColor: vital.bgColor }}>
-          <div className="mb-3">{vital.icon}</div>
+          <Picture
+            src={vital.icon}
+            alt={vital.label}
+            className="size-20 mb-4"
+          />
           <p className="text-sm font-medium text-tc-text-primary mb-1">
             {vital.label}
           </p>

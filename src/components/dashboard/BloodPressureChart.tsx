@@ -1,157 +1,251 @@
 "use client";
 
-import React, { useRef, useEffect, useState } from "react";
-
+import React, { useState, useMemo, useCallback, useRef } from "react";
+import Highcharts from "highcharts";
+import HighchartsReact from "highcharts-react-official";
 import { IoChevronDown, IoCaretUp, IoCaretDown } from "react-icons/io5";
 
 interface BloodPressureChartProps {
   diagnosisHistory: DiagnosisEntry[];
 }
 
+const TIME_RANGES = [
+  { label: "Last 3 months", value: 3 },
+  { label: "Last 6 months", value: 6 },
+  { label: "Last 12 months", value: 12 },
+];
+
+const CHART_COLORS = {
+  systolic: "#E66FD2",
+  diastolic: "#8C6FE6",
+  gridLine: "#CBC8D4",
+  axisLabel: "#939393",
+  tooltipBg: "#072635",
+} as const;
+
 const BloodPressureChart = ({ diagnosisHistory }: BloodPressureChartProps) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [timeRange, setTimeRange] = useState(6); // months to show
+  const [timeRange, setTimeRange] = useState(6);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Get the last N months of data
-  const chartData = diagnosisHistory.slice(0, timeRange).reverse();
+  // Close dropdown when clicking outside
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
-  // Latest reading for the legend
+  // Prepare chart data — last N months, reversed for chronological order
+  const chartData = useMemo(
+    () => diagnosisHistory.slice(0, timeRange).reverse(),
+    [diagnosisHistory, timeRange],
+  );
+
+  // Latest reading for the legend summary
   const latest = diagnosisHistory[0];
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || chartData.length === 0) return;
+  // Build chart categories (x-axis labels)
+  const categories = useMemo(
+    () => chartData.map((entry) => `${entry.month.substring(0, 3)}, ${entry.year}`),
+    [chartData],
+  );
 
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+  // Extract series data
+  const systolicData = useMemo(
+    () => chartData.map((d) => d.blood_pressure.systolic.value),
+    [chartData],
+  );
+  const diastolicData = useMemo(
+    () => chartData.map((d) => d.blood_pressure.diastolic.value),
+    [chartData],
+  );
 
-    // Set canvas size
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    ctx.scale(dpr, dpr);
+  // Highcharts configuration
+  const chartOptions: Highcharts.Options = useMemo(
+    () => ({
+      chart: {
+        type: "spline",
+        backgroundColor: "transparent",
+        height: 210,
+        spacing: [10, 0, 10, 0],
+        style: {
+          fontFamily: "Manrope, sans-serif",
+        },
+      },
+      title: {
+        text: undefined,
+      },
+      credits: {
+        enabled: false,
+      },
+      legend: {
+        enabled: false,
+      },
+      xAxis: {
+        categories,
+        lineColor: "transparent",
+        tickLength: 0,
+        labels: {
+          style: {
+            color: CHART_COLORS.axisLabel,
+            fontSize: "11px",
+            fontFamily: "Manrope, sans-serif",
+          },
+        },
+      },
+      yAxis: {
+        title: { text: undefined },
+        min: 60,
+        max: 180,
+        tickInterval: 20,
+        gridLineColor: CHART_COLORS.gridLine,
+        gridLineDashStyle: "Solid",
+        gridLineWidth: 0.5,
+        labels: {
+          style: {
+            color: CHART_COLORS.axisLabel,
+            fontSize: "11px",
+            fontFamily: "Manrope, sans-serif",
+          },
+        },
+      },
+      tooltip: {
+        shared: true,
+        useHTML: true,
+        backgroundColor: CHART_COLORS.tooltipBg,
+        borderColor: "transparent",
+        borderRadius: 8,
+        shadow: false,
+        style: {
+          color: "#ffffff",
+          fontSize: "12px",
+          fontFamily: "Manrope, sans-serif",
+        },
+        formatter: function () {
+          const points = this.points;
+          if (!points) return "";
+          let html = `<div style="padding:4px 2px">`;
+          html += `<span style="font-size:11px;opacity:0.7">${this.x}</span><br/>`;
+          points.forEach((point) => {
+            html += `<span style="color:${point.color}">●</span> ${point.series.name}: <b>${point.y}</b> mmHg<br/>`;
+          });
+          html += `</div>`;
+          return html;
+        },
+      },
+      plotOptions: {
+        spline: {
+          lineWidth: 2.5,
+          marker: {
+            enabled: true,
+            radius: 5,
+            lineWidth: 2,
+            lineColor: "#ffffff",
+            symbol: "circle",
+          },
+          states: {
+            hover: {
+              lineWidthPlus: 1,
+            },
+          },
+        },
+      },
+      series: [
+        {
+          name: "Systolic",
+          type: "spline",
+          data: systolicData,
+          color: CHART_COLORS.systolic,
+          marker: {
+            fillColor: CHART_COLORS.systolic,
+          },
+        },
+        {
+          name: "Diastolic",
+          type: "spline",
+          data: diastolicData,
+          color: CHART_COLORS.diastolic,
+          marker: {
+            fillColor: CHART_COLORS.diastolic,
+          },
+        },
+      ],
+    }),
+    [categories, systolicData, diastolicData],
+  );
 
-    const width = rect.width;
-    const height = rect.height;
+  const handleTimeRangeChange = useCallback((value: number) => {
+    setTimeRange(value);
+    setDropdownOpen(false);
+  }, []);
 
-    // Clear
-    ctx.clearRect(0, 0, width, height);
-
-    // Chart area
-    const paddingLeft = 40;
-    const paddingRight = 20;
-    const paddingTop = 20;
-    const paddingBottom = 40;
-    const chartWidth = width - paddingLeft - paddingRight;
-    const chartHeight = height - paddingTop - paddingBottom;
-
-    // Y axis range
-    const minY = 60;
-    const maxY = 180;
-    const yRange = maxY - minY;
-
-    // Grid lines
-    const gridValues = [60, 80, 100, 120, 140, 160, 180];
-    ctx.strokeStyle = "#f0f0f0";
-    ctx.lineWidth = 1;
-    ctx.font = "11px Manrope, sans-serif";
-    ctx.fillStyle = "#939393";
-    ctx.textAlign = "right";
-
-    gridValues.forEach((val) => {
-      const y =
-        paddingTop + chartHeight - ((val - minY) / yRange) * chartHeight;
-      ctx.beginPath();
-      ctx.moveTo(paddingLeft, y);
-      ctx.lineTo(width - paddingRight, y);
-      ctx.stroke();
-      ctx.fillText(val.toString(), paddingLeft - 8, y + 4);
-    });
-
-    // X axis labels
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#939393";
-    chartData.forEach((entry, i) => {
-      const x = paddingLeft + (i / (chartData.length - 1 || 1)) * chartWidth;
-      const label = `${entry.month.substring(0, 3)}, ${entry.year}`;
-      ctx.fillText(label, x, height - 10);
-    });
-
-    // Draw curves
-    const drawCurve = (values: number[], color: string, dotColor: string) => {
-      if (values.length < 2) return;
-
-      const points = values.map((val, i) => ({
-        x: paddingLeft + (i / (values.length - 1 || 1)) * chartWidth,
-        y: paddingTop + chartHeight - ((val - minY) / yRange) * chartHeight,
-      }));
-
-      // Draw smooth curve
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(points[0].x, points[0].y);
-
-      for (let i = 0; i < points.length - 1; i++) {
-        const xc = (points[i].x + points[i + 1].x) / 2;
-        const yc = (points[i].y + points[i + 1].y) / 2;
-        ctx.quadraticCurveTo(points[i].x, points[i].y, xc, yc);
-      }
-      ctx.lineTo(points[points.length - 1].x, points[points.length - 1].y);
-      ctx.stroke();
-
-      // Draw dots
-      points.forEach((point) => {
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, 5, 0, Math.PI * 2);
-        ctx.fillStyle = dotColor;
-        ctx.fill();
-        ctx.strokeStyle = "white";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      });
-    };
-
-    const systolicValues = chartData.map(
-      (d) => d.blood_pressure.systolic.value,
-    );
-    const diastolicValues = chartData.map(
-      (d) => d.blood_pressure.diastolic.value,
-    );
-
-    drawCurve(systolicValues, "#e66fd2", "#e66fd2");
-    drawCurve(diastolicValues, "#8c6fe6", "#8c6fe6");
-  }, [chartData]);
+  const currentRangeLabel =
+    TIME_RANGES.find((r) => r.value === timeRange)?.label ?? `Last ${timeRange} months`;
 
   return (
     <div id="blood-pressure-chart" className="bg-[#f4f0fe] rounded-card p-6">
-      <div className="flex items-start justify-between mb-4">
+      {/* Header Row */}
+      <div className="flex items-start justify-between mb-2">
         <h3 className="text-lg font-extrabold text-tc-text-primary">
           Blood Pressure
         </h3>
-        <button className="flex items-center gap-1 text-sm text-tc-text-primary font-medium">
-          Last {timeRange} months
-          <IoChevronDown size={16} />
-        </button>
+
+        {/* Time Range Dropdown */}
+        <div className="relative" ref={dropdownRef}>
+          <button
+            id="bp-time-range-btn"
+            onClick={() => setDropdownOpen((prev) => !prev)}
+            className="flex items-center gap-1 text-sm text-tc-text-primary font-medium 
+                       hover:opacity-80 transition-opacity duration-150"
+          >
+            {currentRangeLabel}
+            <IoChevronDown
+              size={16}
+              className={`transition-transform duration-200 ${dropdownOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+
+          {dropdownOpen && (
+            <div className="absolute right-0 mt-1 bg-white rounded-lg shadow-lg border border-tc-border z-20 min-w-[160px] overflow-hidden">
+              {TIME_RANGES.map((range) => (
+                <button
+                  key={range.value}
+                  onClick={() => handleTimeRangeChange(range.value)}
+                  className={`block w-full text-left px-4 py-2.5 text-sm transition-colors duration-150
+                    ${
+                      timeRange === range.value
+                        ? "bg-[#f4f0fe] text-tc-text-primary font-semibold"
+                        : "text-tc-text-secondary hover:bg-gray-50"
+                    }`}
+                >
+                  {range.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="flex gap-8">
-        {/* Chart */}
-        <div className="flex-1">
-          <canvas
-            ref={canvasRef}
-            className="w-full"
-            style={{ height: "200px" }}
-          />
+      {/* Chart + Legend */}
+      <div className="flex gap-6">
+        {/* Highcharts Chart */}
+        <div className="flex-1 min-w-0">
+          <HighchartsReact highcharts={Highcharts} options={chartOptions} />
         </div>
 
-        {/* Legend */}
-        <div className="w-[160px] space-y-5 pt-2">
+        {/* Right Legend Panel */}
+        <div className="w-[160px] shrink-0 space-y-5 pt-2">
           {/* Systolic */}
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="w-3 h-3 rounded-full bg-tc-systolic"></span>
+              <span className="w-3 h-3 rounded-full bg-tc-systolic" />
               <span className="text-sm font-semibold text-tc-text-primary">
                 Systolic
               </span>
@@ -159,29 +253,16 @@ const BloodPressureChart = ({ diagnosisHistory }: BloodPressureChartProps) => {
             <p className="text-[26px] font-extrabold text-tc-text-primary leading-tight">
               {latest?.blood_pressure.systolic.value}
             </p>
-            <div className="flex items-center gap-1 mt-1">
-              {(
-                latest?.blood_pressure.systolic.levels === "Higher than Average"
-              ) ?
-                <IoCaretUp size={12} className="text-tc-text-primary" />
-              : (
-                latest?.blood_pressure.systolic.levels === "Lower than Average"
-              ) ?
-                <IoCaretDown size={12} className="text-tc-text-primary" />
-              : null}
-              <span className="text-xs text-tc-text-secondary">
-                {latest?.blood_pressure.systolic.levels}
-              </span>
-            </div>
+            <LevelIndicator level={latest?.blood_pressure.systolic.levels} />
           </div>
 
           {/* Separator */}
-          <div className="w-full h-px bg-black/10"></div>
+          <div className="w-full h-px bg-black/10" />
 
           {/* Diastolic */}
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="w-3 h-3 rounded-full bg-tc-diastolic"></span>
+              <span className="w-3 h-3 rounded-full bg-tc-diastolic" />
               <span className="text-sm font-semibold text-tc-text-primary">
                 Diastolic
               </span>
@@ -189,24 +270,32 @@ const BloodPressureChart = ({ diagnosisHistory }: BloodPressureChartProps) => {
             <p className="text-[26px] font-extrabold text-tc-text-primary leading-tight">
               {latest?.blood_pressure.diastolic.value}
             </p>
-            <div className="flex items-center gap-1 mt-1">
-              {(
-                latest?.blood_pressure.diastolic.levels ===
-                "Higher than Average"
-              ) ?
-                <IoCaretUp size={12} className="text-tc-text-primary" />
-              : (
-                latest?.blood_pressure.diastolic.levels === "Lower than Average"
-              ) ?
-                <IoCaretDown size={12} className="text-tc-text-primary" />
-              : null}
-              <span className="text-xs text-tc-text-secondary">
-                {latest?.blood_pressure.diastolic.levels}
-              </span>
-            </div>
+            <LevelIndicator level={latest?.blood_pressure.diastolic.levels} />
           </div>
         </div>
       </div>
+    </div>
+  );
+};
+
+/* ─── Reusable sub-component ────────────────────────────────────────── */
+
+interface LevelIndicatorProps {
+  level?: string;
+}
+
+const LevelIndicator = ({ level }: LevelIndicatorProps) => {
+  if (!level) return null;
+
+  return (
+    <div className="flex items-center gap-1 mt-1">
+      {level === "Higher than Average" && (
+        <IoCaretUp size={12} className="text-tc-text-primary" />
+      )}
+      {level === "Lower than Average" && (
+        <IoCaretDown size={12} className="text-tc-text-primary" />
+      )}
+      <span className="text-xs text-tc-text-secondary">{level}</span>
     </div>
   );
 };
